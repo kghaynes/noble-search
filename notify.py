@@ -71,12 +71,13 @@ TOP_PICKS = 5
 MORE_MAX = 15
 _LEADS = re.compile(r"^\s*(strongest match|strong match|good match|match|fit)\s*[:\-—]\s*", re.I)
 _GAP = re.compile(r"\s*\b(gaps?|risk)\s*:\s*", re.I)
+_QUALS = re.compile(r"\s*\(?Meets basic quals\.?\)?\s*$", re.I)   # tail the fit rater adds; dropped
 
 
 def split_reason(reason):
     """('why it fits', 'gap') from a stored fit reason, tidied for reading."""
     r = _LEADS.sub("", (reason or "").strip())
-    r = re.sub(r"\s*\(?Meets basic quals\.?\)?\s*$", "", r, flags=re.I).strip()
+    r = _QUALS.sub("", r).strip()
     parts = _GAP.split(r, maxsplit=1)
     why = parts[0].strip().rstrip(";,. ") if parts else ""
     gap = parts[-1].strip() if len(parts) == 3 else ""
