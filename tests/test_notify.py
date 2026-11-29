@@ -80,6 +80,50 @@ class Notify(unittest.TestCase):
         self.assertIn("Open your dashboard", html_part)
         self.assertIn("Today's top picks", html_part)
 
+    def test_section_order(self):
+        """Spec section 6: top picks, closing soon, also new (+ Low line), closed, sources — in text and HTML."""
+        from datetime import date, timedelta
+        soon = (date.today() + timedelta(days=1)).isoformat()
+        with app.db() as c:
+            c.execute("INSERT INTO jobs(job_key,title,company,fit,link,closing_date) VALUES(?,?,?,?,?,?)",
+                      ("e|soon", "Soon Role", "E", "Med", "https://x/E", soon))
+            c.execute("INSERT INTO jobs(job_key,title,company,fit,link,status) VALUES(?,?,?,?,?,?)",
+                      ("f|gone", "Gone Role", "F", "High", "https://x/F", "applied"))
+            c.execute("INSERT INTO jobs(job_key,title,company,fit,link) VALUES(?,?,?,?,?)",
+                      ("g|new", "Unrated Role", "G", "", "https://x/G"))
+            cur = c.execute("INSERT INTO search_runs(started,trigger,status,found,added,updated,detail,added_keys) VALUES(?,?,?,?,?,?,?,?)",
+                            ("2026-10-02T09:30:00", "scheduled", "partial", 10, 4, 0,
+                             json.dumps([{"name": "Jacobs", "ok": False, "errors": ["bot check"]},
+                                         {"name": "Boards", "ok": True, "scanned": 10, "added": 4}]),
+                             json.dumps(["a|director it", "b|vp ops", "c|cio", "g|new"])))
+            rid = cur.lastrowid
+            c.execute("INSERT INTO closures(job_key,company,title,days_up,early_days,reopened_on,run_id) VALUES(?,?,?,?,?,'',?)",
+                      ("f|gone", "F", "Gone Role", 9, 0, rid))
+        self.assertEqual(notify.SECTION_ORDER, ("top_picks", "closing_soon", "also_new", "closed", "sources"))
+        _, text, h, _ = notify.build(notify._run(rid), self.cfg())
+        marks = ["Top picks", "Closing within 7 days", "Also new", "1 Low-fit job", "Closed since the last search",
+                 "New jobs by source", "Couldn't read", "Open your dashboard"]
+        at = [text.index(m) for m in marks]
+        self.assertEqual(at, sorted(at), text)
+        hmarks = ["Today's top picks", "Closing within 7 days", "Also new", "1 Low-fit job", "Closed since the last search",
+                  "New jobs by source", "Couldn't read", "Open your dashboard</a>"]
+        ah = [h.index(m) for m in hmarks]
+        self.assertEqual(ah, sorted(ah))
+
+    def test_summary_sections(self):
+        from datetime import date
+        jobs = [{"job_key": "1", "title": "A", "company": "X", "fit": "Med", "fit_reason": "fit: ok", "posted_date": "2026-11-01"},
+                {"job_key": "2", "title": "B", "company": "Y", "fit": "High", "fit_reason": "", "posted_date": "2026-11-02",
+                 "link": "https://www.indeed.com/j"},
+                {"job_key": "3", "title": "C", "company": "Z", "fit": "High", "fit_reason": "good", "posted_date": "2026-11-01"},
+                {"job_key": "4", "title": "D", "company": "Z", "fit": "High", "status": "dismissed"}]
+        soon = [{"job_key": "9", "title": "S", "company": "Q", "fit": "Low", "status": "applied", "closing_date": "2026-11-30"},
+                {"job_key": "8", "title": "T", "company": "Q", "fit": "Low", "closing_date": "2026-11-30"}]
+        s = notify.summary_sections(jobs, soon, [], {"detail": []}, date(2026, 11, 29), skip=("indeed.com",))
+        self.assertEqual(s["order"], list(notify.SECTION_ORDER))
+        self.assertEqual([p["job"]["job_key"] for p in s["top_picks"]], ["3", "2", "1"])
+        self.assertEqual([(d, j["job_key"]) for d, j in s["closing_soon"]], [(1, "9")])
+
     def test_split_reason(self):
         self.assertEqual(notify.split_reason("Strong match: led IT for 5,000. gap: no EVM. Meets basic quals."),
                          ("Led IT for 5,000.", "No EVM."))
