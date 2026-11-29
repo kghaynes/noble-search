@@ -98,6 +98,7 @@ ERROR_MAX_TEXT = 120       # a failed source's error text, cut to this many char
 ERROR_MAX_HTML = 100       # … and in the HTML email
 # Spec section 6: the summary's parts, in this order. top_picks, closing_soon, also_new (+ the Low-fit line),
 # closed (watched closures listed, the rest counted), sources ("New jobs by source", then "Couldn't read").
+CLOSED_FILLED_STATUSES = ("applied", "interviewing", "offer")   # a watched closure with one of these: "likely filled"
 SECTION_ORDER = ("top_picks", "closing_soon", "also_new", "closed", "sources")
 
 
@@ -181,7 +182,7 @@ def closed_line(c):
     unknown / 0), what = the advice by status."""
     up = f"up {c['days_up']} days" if c.get("days_up") is not None else ""
     early = f"{c['early_days']} days before its deadline" if c.get("early_days") else ""
-    what = "likely filled — follow up or move on" if c.get("status") in ("applied", "interviewing", "offer") \
+    what = "likely filled — follow up or move on" if c.get("status") in CLOSED_FILLED_STATUSES \
         else "closed before you applied"
     return ", ".join(x for x in (up, early) if x), what
 
