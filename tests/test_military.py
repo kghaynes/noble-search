@@ -34,7 +34,8 @@ def test_windows_and_paths():
     assert d["skillbridge"].startswith("Inside the SkillBridge window") and d["hiring_paths"] == ["vet"]
     assert M.derive({"mil_status": "transitioning", "mil_separation_date": "2027-09"}, T)["hiring_paths"] == []
     assert M.derive({"mil_status": "retired", "mil_separation_date": "2025-01"}, T)["vra"] is True
-    assert M.derive({"mil_status": "guard", "disability_30": "true"}, T)["hiring_paths"] == ["nguard", "disability"]
+    assert M.derive({"mil_status": "guard", "disability_30": "true"}, T)["hiring_paths"] == ["nguard"]   # not chosen
+    assert M.derive({"mil_status": "guard", "disability_30": "true", "disability_path": "true"}, T)["hiring_paths"] == ["nguard", "disability"]
 
 
 def test_military_text_never_has_federal_fields():

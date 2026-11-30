@@ -367,16 +367,75 @@ EXPORT_FIELDS = ("status", "notes", "posted_date", "closing_date", "title", "com
 EXPORT_FILENAME = "job-search.csv"
 
 
+# Formula guard (spec section 27, the Apple app's JobExport.guardFormula, adopted here in 0.29.0). Job details
+# come from job boards and employer sites, so a title like =HYPERLINK(...) would run when the file is opened in a
+# spreadsheet. A cell starting with one of FORMULA_START gets FORMULA_PREFIX in front; so does one starting with
+# one of FORMULA_SIGNS that is longer than one character and is not a plain number, except in the
+# FORMULA_SIGN_EXEMPT columns, where "- called the recruiter" or "+1 321 555 0100" is the person's own text.
+FORMULA_START = ("=", "@", "\t", "\r")
+FORMULA_SIGNS = ("+", "-")
+FORMULA_SIGN_EXEMPT = ("notes",)
+FORMULA_PREFIX = "'"
+# What counts as a plain number: what the Apple app's Swift Double(String) accepts (checked against Swift 6.4),
+# for the whole text read up to the first NUL character: decimal digits with an optional point and exponent;
+# 0x (lower-case x) hexadecimal with an optional point and p exponent; inf or infinity; nan or snan with an
+# optional (digits) or (0x hex digits) payload; letters in any case except the x. Python's float() differs.
+_PLAIN_NUMBER = re.compile(
+    r"[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+    r"|0x(?:[0-9a-fA-F]+\.?[0-9a-fA-F]*|\.[0-9a-fA-F]+)(?:[pP][+-]?[0-9]+)?"
+    r"|[iI][nN][fF](?:[iI][nN][iI][tT][yY])?"
+    r"|[sS]?[nN][aA][nN](?:\((?:[0-9]+|0x[0-9a-fA-F]*)?\))?)")
+
+
+# Foundation CharacterSet.whitespaces as Apple ships it: the tab, Unicode general category Zs, and U+200B.
+_TRAILING_SPACE = frozenset("\t \u00a0\u1680" + "".join(chr(c) for c in range(0x2000, 0x200C)) + "\u202f\u205f\u3000")
+
+
+def _extends(ch):
+    """Joins the character before it into one user-perceived character (Unicode grapheme cluster Extend,
+    ZWJ or SpacingMark), so "-" followed only by these counts as one character, as Swift's String.count does.
+    Approximated from general categories: Swift's table follows the device's Unicode version, so a cell that
+    is only a sign and combining marks can differ for the few marks the two Unicode versions disagree on."""
+    o = ord(ch)
+    return (unicodedata.category(ch) in ("Mn", "Me", "Mc") or o in (0x200C, 0x200D, 0xFF9E, 0xFF9F)
+            or 0x1F3FB <= o <= 0x1F3FF or 0xE0020 <= o <= 0xE007F)
+
+
+def _plain_number(s):
+    """True when s, without trailing spaces or tabs and cut at a NUL, reads as a number by the rule above."""
+    t = s
+    while t and t[-1] in _TRAILING_SPACE:   # trimmed first, then read up to a NUL (as Swift does)
+        t = t[:-1]
+    t = t.split("\0", 1)[0]
+    return bool(t) and _PLAIN_NUMBER.fullmatch(t) is not None
+
+
+def guard_formula(value, column):
+    """One exported cell as text, with the formula guard: FORMULA_PREFIX + value when a spreadsheet would run it as
+    a formula, else the value unchanged. None is ""; other non-text values are str(value), as csv writes them."""
+    s = "" if value is None else value if isinstance(value, str) else str(value)
+    if not s:
+        return s
+    c = s[0]
+    if c in FORMULA_START:
+        return FORMULA_PREFIX + s
+    if (c in FORMULA_SIGNS and column not in FORMULA_SIGN_EXEMPT
+            and not all(_extends(ch) for ch in s[1:]) and not _plain_number(s)):
+        return FORMULA_PREFIX + s
+    return s
+
+
 def export_csv(rows):
     """The jobs spreadsheet: a header, then one line per row in the order given (app.list_jobs: every listed job,
-    in storage order). csv.DictWriter defaults: QUOTE_MINIMAL, CRLF line ends, other keys ignored."""
+    in storage order). csv.DictWriter defaults: QUOTE_MINIMAL, CRLF line ends, other keys ignored. Each value goes
+    through guard_formula first (byte for byte the same file as the Apple app's export)."""
     import csv
     import io
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(EXPORT_FIELDS), extrasaction="ignore")
     w.writeheader()
     for r in rows:
-        w.writerow(r)
+        w.writerow({k: guard_formula(r.get(k), k) for k in EXPORT_FIELDS})
     return buf.getvalue()
 
 

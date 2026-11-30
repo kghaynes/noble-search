@@ -57,9 +57,10 @@ PROFILE_DEFAULTS = {
     "clearance_poly": "",       # "" | ci | full
     "clearance_investigation": "",  # YYYY-MM of the last investigation
     "clearance_status": "",     # "" | active | current | expired
-    # federal hiring: never sent to the AI, only chooses USAJOBS hiring paths
+    # federal hiring (military.FEDERAL_FIELDS): never sent to the AI, only chooses USAJOBS hiring paths
     "vet_preference": "",       # "" | 5 | 10
     "disability_30": "",        # "true" when 30% or more
+    "disability_path": "",      # "true" when the person chose to search the disability hiring path (needs disability_30)
 }
 
 

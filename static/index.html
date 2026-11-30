@@ -890,7 +890,10 @@ function rankOptions(branch, cur){
 document.addEventListener('change', e => {
   if(e.target.id==='milBranch'){ $('#milRank').innerHTML = rankOptions(e.target.value, ''); $('#milRankOther').hidden = true; }
   if(e.target.id==='milRank'){ const o = $('#milRankOther'); o.hidden = e.target.value !== '__other'; if(!o.hidden) o.focus(); }
+  if(e.target.dataset && e.target.dataset.pf==='disability_30'){ const c = $('#disPath'); if(c) c.disabled = !isOn(e.target.value); }
 });
+/** A yes/no profile field as on or off (military.is_on). */
+function isOn(v){ return ['1','true','yes','on'].includes(String(v||'').toLowerCase()); }
 function homeNoteHTML(read){
   return read ? `<span class="hint">Search reads this as <b>${esc(read)}</b>.</span>`
     : `<span class="hint err">Enter your home town as "Town, ST" (e.g. Melbourne, FL) or a full address, then Save — the search needs it to find jobs near you.</span>`;
@@ -960,6 +963,8 @@ async function renderProfile(){
       <div class="grid2">
         ${sel('vet_preference',"Veterans' preference",{'':'None','5':'5-point','10':'10-point'})}
         ${sel('disability_30','Service-connected disability rating 30% or more',{'':'No',true:'Yes'})}
+        <div class="fld full"><label class="radio"><input type="checkbox" id="disPath" data-pf="disability_path" ${isOn(d.profile.disability_path)?'checked':''} ${isOn(d.profile.disability_30)?'':'disabled'}> Search USAJOBS jobs open to people with disabilities</label>
+          <div class="hint">Off until you turn it on, and only with the 30% rating set. When on, USAJOBS searches also ask for jobs open under the hiring path for people with disabilities, which tells USAJOBS (with your registered email) that you use that path. Never sent to the AI.</div></div>
       </div>
       ${milSuggest(d.military)}
       <div class="row" style="margin-top:12px"><button class="btn primary" data-act="p_save">Save</button>
@@ -985,7 +990,7 @@ async function uploadResumes(e){
 }
 async function onProfileAct(a, t){
   if(a==='p_save'){
-    const p = {}; document.querySelectorAll('[data-pf]').forEach(el => p[el.dataset.pf] = el.value);
+    const p = {}; document.querySelectorAll('[data-pf]').forEach(el => p[el.dataset.pf] = el.type==='checkbox' ? (el.checked ? 'true' : '') : el.value);
     if(p.mil_rank === '__other') p.mil_rank = ($('#milRankOther') && $('#milRankOther').value.trim()) || '';
     await api('/profile/save', {profile:p}); toast('Profile saved');
     try{ const d = await api('/profile'); const n = $('#homeNote'); if(n) n.innerHTML = homeNoteHTML(d.home_read); }catch{}
