@@ -1,7 +1,8 @@
 """Military background: more fields and what can be worked out from them (spec section 24).
 
 Pure functions over the profile dict and today's date. The federal-hiring fields (veterans' preference,
-30% disability rating) never go into AI prompts: they only choose USAJOBS hiring paths.
+30% disability rating, the disability hiring path choice) never go into AI prompts: they only choose USAJOBS
+hiring paths.
 """
 import re
 from datetime import date
@@ -47,6 +48,23 @@ SKILLBRIDGE_DAYS = 180      # DoD SkillBridge: up to 180 days before separation
 VET_PATH_DAYS = 120         # VOW Act: apply as a veteran up to 120 days before separation
 VRA_YEARS = 3               # Veterans Recruitment Appointment: within 3 years of separation
 REINSTATE_MONTHS = 24       # a clearance can usually be reinstated within 24 months of leaving
+
+# Profile fields that only choose USAJOBS hiring paths: never in any AI prompt, never sent to the AI service.
+FEDERAL_FIELDS = ("vet_preference", "disability_30", "disability_path")
+TRUE_VALUES = ("1", "true", "yes", "on")   # how a yes/no profile field reads as on (any case)
+# The disability hiring path is an explicit choice (spec 0.29.0): searching it tells USAJOBS, with the person's
+# registered email, that they use that path, so it is off until they turn it on, and needs the 30% rating set.
+DISABILITY_PATH_TEXT = {
+    "label": "Search USAJOBS jobs open to people with disabilities",
+    "help": ("Off until you turn it on, and only with the 30% rating set. When on, USAJOBS searches also ask for "
+             "jobs open under the hiring path for people with disabilities, which tells USAJOBS (with your "
+             "registered email) that you use that path. Never sent to the AI."),
+}
+
+
+def is_on(value):
+    """A yes/no profile field ("true", "1", "yes", "on" in any case) as a bool."""
+    return str(value or "").lower() in TRUE_VALUES
 
 _GRADE_RE = re.compile(r"\b([EOW])\s*-?\s*(\d{1,2})\b", re.I)
 
@@ -167,7 +185,7 @@ def derive(p, today):
         paths.append("vet")
     if status in ("reserve", "guard"):
         paths.append("nguard")
-    if str(p.get("disability_30") or "").lower() in ("1", "true", "yes", "on"):
+    if is_on(p.get("disability_30")) and is_on(p.get("disability_path")):   # an explicit choice, off by default
         paths.append("disability")
     out["hiring_paths"] = paths
     return out

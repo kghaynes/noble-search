@@ -13,7 +13,7 @@ import resume  # noqa: E402
 
 MIL = {"mil_branch": "U.S. Army", "mil_rank": "Colonel (O-6)", "mil_codes": "25A Signal Officer",
        "mil_highest_position": "Deputy Commanding Officer", "mil_certs": "PMP (Army-funded)",
-       "vet_preference": "10", "disability_30": "true"}
+       "vet_preference": "10", "disability_30": "true", "disability_path": "true"}
 PROFILE = dict(MIL, full_name="A. Vet", city_state="Melbourne, FL", clearance="Active TS/SCI",
                levels="Director", lanes="IT Ops", notes="Keep it short.", work_modes="Remote")
 JOB = {"title": "CIO", "company": "Acme", "location": "Remote", "work_mode": "Remote"}
