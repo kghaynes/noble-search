@@ -6,8 +6,6 @@ Runs a daily search, rates fit with AI, drafts resumes and application text. Use
 
 Copyright (c) 2026 Kenneth Haynes and CyberCloudAI. PolyForm Noncommercial License 1.0.0.
 """
-import csv
-import io
 import json
 import os
 import sqlite3
@@ -207,15 +205,7 @@ def update_job(key, data):
 
 
 def export_csv():
-    rows = list_jobs()
-    buf = io.StringIO()
-    fields = ["status", "notes", "posted_date", "closing_date", "title", "company", "location",
-              "work_mode", "salary", "clearance", "fit", "fit_reason", "link", "linkedin_link", "first_seen", "closed_on", "closed_by"]
-    w = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
-    w.writeheader()
-    for r in rows:
-        w.writerow(r)
-    return buf.getvalue()
+    return listview.export_csv(list_jobs())   # every listed job, whatever the page shows (spec section 27)
 
 
 def progress():
@@ -419,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             data = export_csv().encode("utf-8")
             self.send_header("Content-Type", "text/csv")
-            self.send_header("Content-Disposition", "attachment; filename=job-search.csv")
+            self.send_header("Content-Disposition", f"attachment; filename={listview.EXPORT_FILENAME}")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             return self.wfile.write(data)

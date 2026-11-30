@@ -350,3 +350,54 @@ def card(job, now, fit_running=False, draft_count=0):
         out["why"] = _s(job["fit_reason"]) + (f" · {job['lane']}" if job.get("lane") else "")
     out["rated_by"] = (t["fit_by"].format(by=job["fit_by"]) if job.get("fit_by") else "") + (t["rerate"] if fit else t["rate"])
     return out
+
+
+# ---------------------------------------------------------------- status buttons (index.html card buttons)
+def status_after_tap(current, tapped):
+    """index.html click on a `.st` button: pressing the status the job already has takes it back to New (""); any
+    other button sets that status. (The page also marks the job viewed, and a watched job going to "dismissed"
+    first asks why: app.update_job / closures.record_pass.)"""
+    return "" if _s(current) == tapped else tapped
+
+
+# ---------------------------------------------------------------- CSV export (app.export_csv, /jobs/export.csv)
+EXPORT_FIELDS = ("status", "notes", "posted_date", "closing_date", "title", "company", "location",
+                 "work_mode", "salary", "clearance", "fit", "fit_reason", "link", "linkedin_link", "first_seen",
+                 "closed_on", "closed_by")
+EXPORT_FILENAME = "job-search.csv"
+
+
+def export_csv(rows):
+    """The jobs spreadsheet: a header, then one line per row in the order given (app.list_jobs: every listed job,
+    in storage order). csv.DictWriter defaults: QUOTE_MINIMAL, CRLF line ends, other keys ignored."""
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(EXPORT_FIELDS), extrasaction="ignore")
+    w.writeheader()
+    for r in rows:
+        w.writerow(r)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- setup bar (index.html refreshSetupBar)
+SETUP_TEXT = {
+    "back": "← Back to Getting started",
+    "done": "{n} of {m} done.",
+    "next": "Next: ",
+    "this_page": " (this page)",
+}
+
+
+def setup_bar(steps, view):
+    """Python twin of index.html refreshSetupBar (spec section 28). steps = app.setup_state()["steps"] (id, label,
+    done, view); view = the page shown. None when the bar is hidden (the Jobs page, or every step done); else
+    {"done": "{n} of {m} done.", "next": the first step not done (id, label, view) or None, "this_page": whether
+    that step's page is the one shown}."""
+    if view == "jobs" or all(s.get("done") for s in steps):
+        return None
+    n = sum(1 for s in steps if s.get("done"))
+    nxt = next((s for s in steps if not s.get("done")), None)
+    return {"done": SETUP_TEXT["done"].format(n=n, m=len(steps)),
+            "next": None if nxt is None else {"id": nxt.get("id"), "label": nxt.get("label"), "view": nxt.get("view")},
+            "this_page": bool(nxt) and nxt.get("view") == view}

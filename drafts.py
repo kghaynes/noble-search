@@ -275,7 +275,13 @@ def _template_for(r, profile):
         pick = (json.loads(r.get("extra_json") or "{}") or {}).get("template") or ""
     except json.JSONDecodeError:
         pick = ""
-    return pick if pick and pick in ps.resume_names() else (profile.get("template_resume") or "")
+    return template_choice(pick, profile.get("template_resume"), ps.resume_names())
+
+
+def template_choice(pick, saved, names):
+    """Spec section 7: the resume a draft follows. The one picked for this job while it is still one of the
+    resumes (names), else the saved default (profile `template_resume`, as saved), else ""."""
+    return pick if pick and pick in names else (saved or "")
 
 
 def _run_resume(did, r, settings):
