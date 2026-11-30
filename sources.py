@@ -1486,6 +1486,7 @@ USAJOBS_SENIOR_PLANS = ("ES", "SL", "ST", "EX")
 USAJOBS_GRADED_PLANS = ("GS", "GG", "GM")
 NOTE_NO_HOME = "Near-home search skipped: add your home town (e.g. \"Springfield, IL\") on the Profile page."
 NOTE_NO_AGENCIES = "Nationwide search skipped: list the agencies near you on the Search page."
+NOTE_NATIONWIDE = " {n} nationwide posting(s) kept — relocation required."   # added to the run's note
 
 
 def usajobs_queries(cfg, ctx):
@@ -1641,7 +1642,7 @@ def read_usajobs(cfg, ctx):
         st["errors"].append(str(e))
     st["kept"] = len(rows)
     if st.get("nationwide"):
-        st["note"] = ((st.get("note") or "") + f" {st['nationwide']} nationwide posting(s) kept — relocation required.").strip()
+        st["note"] = ((st.get("note") or "") + NOTE_NATIONWIDE.format(n=st["nationwide"])).strip()
     st["seconds"] = round(time.time() - t0, 1)
     return rows, st
 

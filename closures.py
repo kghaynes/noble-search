@@ -391,18 +391,46 @@ def record_pass(row, reasons, note=""):
                       datetime.now(timezone.utc).isoformat(timespec="seconds")))
 
 
+SUMMARY_EMPLOYERS_MAX = 15   # employers in the Search page's "Postings stay up" table
+
+
+def _sql_lower(s):
+    """SQLite lower(): ASCII letters only (what the closures queries group by)."""
+    return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in s)
+
+
+def summary_from(rows, pass_reasons):
+    """Spec section 21, the closed-postings summary, as a pure function.
+    rows = every closure record in storage order, each {company, detected_by, days_up, reopened_on};
+    pass_reasons = each recorded pass's reason list, in storage order."""
+    by, reposts, names, up = {}, 0, {}, []
+    for r in rows:
+        company, reopened = r.get("company"), r.get("reopened_on")
+        if reopened is not None and reopened != "":   # reopened_on!=''
+            reposts += 1
+        elif reopened == "":
+            by[r.get("detected_by")] = by.get(r.get("detected_by"), 0) + 1
+            if r.get("days_up") is not None:
+                up.append((_sql_lower(company) if company is not None else None, r["days_up"]))
+        if company is not None:   # MAX(company) per lower(company)
+            low = _sql_lower(company)
+            names[low] = company if low not in names or company > names[low] else names[low]
+    by = dict(sorted(by.items(), key=lambda kv: (kv[0] is not None, kv[0] or "")))   # GROUP BY order
+    reasons = {}
+    for rs in pass_reasons:
+        for x in rs:
+            reasons[x] = reasons.get(x, 0) + 1
+    speed = speed_from(up)
+    top = sorted(([names.get(c, c), s["n"], s["median"]] for c, s in speed.items() if s["n"] >= MIN_CLOSURES), key=lambda x: x[2])
+    return {"by": by, "reposts": reposts, "employers": top[:SUMMARY_EMPLOYERS_MAX], "reasons": reasons,
+            "min_closures": MIN_CLOSURES, "fast_days": FAST_DAYS}
+
+
 def summary():
     """Counts for the Search page: closures by how they were detected, employer speeds, pass reasons."""
     db_fn, lock = _db
     with lock, db_fn() as conn:
-        by = dict(conn.execute("SELECT detected_by, COUNT(*) FROM closures WHERE reopened_on='' GROUP BY detected_by").fetchall())
-        reposts = conn.execute("SELECT COUNT(*) FROM closures WHERE reopened_on!=''").fetchone()[0]
-        names = dict(conn.execute("SELECT lower(company), MAX(company) FROM closures GROUP BY lower(company)").fetchall())
-        reasons = {}
-        for (rs,) in conn.execute("SELECT reasons FROM passes"):
-            for r in json.loads(rs or "[]"):
-                reasons[r] = reasons.get(r, 0) + 1
-    speed = employer_speed()
-    top = sorted(([names.get(c, c), s["n"], s["median"]] for c, s in speed.items() if s["n"] >= MIN_CLOSURES), key=lambda x: x[2])
-    return {"by": by, "reposts": reposts, "employers": top[:15], "reasons": reasons,
-            "min_closures": MIN_CLOSURES, "fast_days": FAST_DAYS}
+        rows = [{"company": c, "detected_by": d, "days_up": u, "reopened_on": o} for c, d, u, o in
+                conn.execute("SELECT company, detected_by, days_up, reopened_on FROM closures ORDER BY rowid")]
+        passes = [json.loads(rs or "[]") for (rs,) in conn.execute("SELECT reasons FROM passes ORDER BY rowid")]
+    return summary_from(rows, passes)

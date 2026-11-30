@@ -163,10 +163,20 @@ def preview(cfg):
     rid, started, rows = runs[0]
     old = sources.Context(search.get_config(include_secret=True), ps.get_profile())
     new = sources.Context(cfg, ps.get_profile())
+    return preview_from(started, rows, old, new)
+
+
+PREVIEW_MAX_EXAMPLES = 8          # titles listed on each side ("8+" on the page)
+PREVIEW_SKIP_SOURCE = "USAJOBS"   # federal grades also decide there
+
+
+def preview_from(started, rows, old, new):
+    """Spec section 20, the title-rule preview, as a pure function. rows = the latest run's titles as
+    [source, title, outcome, why]; old / new = sources.Context for the saved and the edited rules."""
     before = after = 0
     gained, lost, done = [], [], set()
     for src, title, _out, _why in rows:
-        if src == "USAJOBS":   # federal grades also count there; skip to keep the comparison honest
+        if src == PREVIEW_SKIP_SOURCE:   # federal grades also count there; skip to keep the comparison honest
             continue
         key = title.lower()
         if key in done:
@@ -175,9 +185,9 @@ def preview(cfg):
         a, b = old.explain_title(title)["ok"], new.explain_title(title)["ok"]
         before += a
         after += b
-        if b and not a and len(gained) < 8:
+        if b and not a and len(gained) < PREVIEW_MAX_EXAMPLES:
             gained.append(f"{title} ({src})")
-        if a and not b and len(lost) < 8:
+        if a and not b and len(lost) < PREVIEW_MAX_EXAMPLES:
             lost.append(f"{title} ({src})")
     if not before and not after:
         return None
