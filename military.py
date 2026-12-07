@@ -61,6 +61,18 @@ DISABILITY_PATH_TEXT = {
              "registered email) that you use that path. Never sent to the AI."),
 }
 
+# What veterans' preference is, shown under the field in both clients (spec 0.30.0). Wording rests on OPM's
+# FedsHireVets "Veterans' Preference" page and the OPM Vet Guide; it says what the app does with the field.
+VET_PREFERENCE_HELP = (
+    'Extra points or priority for eligible veterans who apply for federal jobs. '
+    '5-point: generally active duty in certain war periods or campaigns, with an honorable or general discharge. '
+    '10-point: a service-connected disability or a Purple Heart. '
+    "Retirees at O-4 (major, lieutenant commander) or above generally don't qualify unless disabled. "
+    'Proof is your DD-214, plus, for 10-point, an SF-15 with proof of the disability, such as a VA letter. '
+    'If unsure, leave it at None. '
+    'Never sent to the AI; 5-point or 10-point also searches USAJOBS jobs open to veterans.'
+)
+
 
 def is_on(value):
     """A yes/no profile field ("true", "1", "yes", "on" in any case) as a bool."""
